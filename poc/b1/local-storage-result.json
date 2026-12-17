@@ -1,0 +1,17 @@
+{
+  "scope": "Python host FS only, no OpenWrt flash or Go SQLite driver",
+  "sqlite_version": "3.55.0",
+  "nodes_per_snapshot": 512,
+  "atomic_json": {
+    "writes": 40,
+    "median_ms": 0.444,
+    "max_ms": 1.213,
+    "bytes": 72731
+  },
+  "sqlite_wal": {
+    "writes": 40,
+    "median_ms": 0.316,
+    "max_ms": 0.798,
+    "bytes": 147456
+  }
+}
