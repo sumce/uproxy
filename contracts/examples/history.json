@@ -1,0 +1,14 @@
+{
+  "subjectKind": "node",
+  "subjectId": "entry1",
+  "items": [
+    {
+      "startAt": "2026-12-17T05:00:00Z",
+      "endAt": "2026-12-17T05:01:00Z",
+      "coverage": 0,
+      "uploadBytesPerSec": null,
+      "downloadBytesPerSec": null,
+      "quality": "unknown"
+    }
+  ]
+}

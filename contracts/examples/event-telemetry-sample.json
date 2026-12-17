@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "streamId": "stream1",
+  "sequence": 4,
+  "occurredAt": "2026-12-17T05:00:00Z",
+  "type": "telemetry.sample",
+  "data": {
+    "subjectKind": "node",
+    "subjectId": "entry1",
+    "observedAt": "2026-12-17T05:00:00Z",
+    "epoch": "epoch1",
+    "source": "adapter",
+    "quality": "unknown",
+    "uploadBytes": null,
+    "downloadBytes": null,
+    "uploadBytesPerSec": null,
+    "downloadBytesPerSec": null
+  }
+}

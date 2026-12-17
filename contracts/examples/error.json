@@ -1,0 +1,7 @@
+{
+  "code": "REVISION_CONFLICT",
+  "message": "Draft has changed. Refresh and review.",
+  "operationId": null,
+  "retryable": true,
+  "issues": []
+}

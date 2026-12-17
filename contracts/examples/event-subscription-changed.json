@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "streamId": "stream1",
+  "sequence": 3,
+  "occurredAt": "2026-12-17T05:00:00Z",
+  "type": "subscription.changed",
+  "data": {
+    "id": "sub1",
+    "status": "never",
+    "lastSuccessAt": null,
+    "lastAttemptAt": null,
+    "operationId": null,
+    "error": null
+  }
+}

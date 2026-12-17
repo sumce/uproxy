@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "streamId": "stream1",
+  "sequence": 1,
+  "occurredAt": "2026-12-17T05:00:00Z",
+  "type": "operation.changed",
+  "data": {
+    "id": "op1",
+    "kind": "apply",
+    "status": "queued",
+    "stage": "waiting",
+    "createdAt": "2026-12-17T05:00:00Z",
+    "updatedAt": "2026-12-17T05:00:00Z",
+    "revision": 1,
+    "error": null
+  }
+}

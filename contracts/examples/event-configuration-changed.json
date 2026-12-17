@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "streamId": "stream1",
+  "sequence": 2,
+  "occurredAt": "2026-12-17T05:00:00Z",
+  "type": "configuration.changed",
+  "data": {
+    "draftRevision": 1,
+    "activeRevision": null,
+    "state": "inactive"
+  }
+}

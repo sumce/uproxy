@@ -1,0 +1,16 @@
+{
+  "items": [
+    {
+      "subjectKind": "node",
+      "subjectId": "entry1",
+      "observedAt": "2026-12-17T05:00:00Z",
+      "epoch": "epoch1",
+      "source": "adapter",
+      "quality": "unknown",
+      "uploadBytes": null,
+      "downloadBytes": null,
+      "uploadBytesPerSec": null,
+      "downloadBytesPerSec": null
+    }
+  ]
+}

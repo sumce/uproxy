@@ -1,0 +1,149 @@
+{
+  "revision": 1,
+  "subscriptions": [
+    {
+      "id": "sub1",
+      "name": "订阅 A",
+      "format": "clash-yaml",
+      "sourceRef": "sec_demo_subscription",
+      "enabled": true,
+      "intervalSec": 3600
+    },
+    {
+      "id": "sub2",
+      "name": "订阅 B",
+      "format": "uri-list",
+      "sourceRef": "sec_demo_other",
+      "enabled": true,
+      "intervalSec": 7200
+    }
+  ],
+  "nodes": [
+    {
+      "id": "entry1",
+      "name": "entry1",
+      "source": {
+        "kind": "subscription",
+        "sourceId": "sub1",
+        "sourceKey": "opaque-item-01"
+      },
+      "protocol": "http",
+      "host": "entry1.example.invalid",
+      "port": 8080,
+      "secretRef": null,
+      "protocolOptions": {
+        "tls": false,
+        "udp": false
+      }
+    },
+    {
+      "id": "entry2",
+      "name": "entry2",
+      "source": {
+        "kind": "subscription",
+        "sourceId": "sub2",
+        "sourceKey": "opaque-item-02"
+      },
+      "protocol": "http",
+      "host": "entry2.example.invalid",
+      "port": 8080,
+      "secretRef": null,
+      "protocolOptions": {
+        "tls": false,
+        "udp": false
+      }
+    },
+    {
+      "id": "exit1",
+      "name": "exit1",
+      "source": {
+        "kind": "manual"
+      },
+      "protocol": "http",
+      "host": "exit1.example.invalid",
+      "port": 8080,
+      "secretRef": "sec_demo_node",
+      "protocolOptions": {
+        "tls": false,
+        "udp": false
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "grp1",
+      "name": "入口组",
+      "mode": "select",
+      "members": [
+        "entry1",
+        "entry2"
+      ],
+      "selectedNodeId": "entry1"
+    }
+  ],
+  "chains": [
+    {
+      "id": "chain1",
+      "name": "固定出口链",
+      "mode": "parallel",
+      "entryNodeIds": [
+        "entry1",
+        "entry2"
+      ],
+      "exitNodeId": "exit1",
+      "selectedEntryNodeId": null,
+      "enabled": true,
+      "onUnavailable": "reject"
+    }
+  ],
+  "ruleSets": [
+    {
+      "id": "rs1",
+      "name": "示例目标",
+      "source": {
+        "kind": "manual"
+      },
+      "items": [
+        {
+          "kind": "domainSuffix",
+          "value": "example.org"
+        },
+        {
+          "kind": "ipCidr",
+          "value": "203.0.113.0/24"
+        }
+      ]
+    }
+  ],
+  "devices": [
+    {
+      "id": "dev1",
+      "name": "示例设备",
+      "ips": [
+        "192.0.2.10"
+      ],
+      "macs": []
+    }
+  ],
+  "policies": [
+    {
+      "id": "pol1",
+      "name": "示例转发",
+      "enabled": true,
+      "priority": 10,
+      "deviceIds": [
+        "dev1"
+      ],
+      "ruleSetIds": [
+        "rs1"
+      ],
+      "target": {
+        "kind": "chain",
+        "id": "chain1"
+      }
+    }
+  ],
+  "defaultTarget": {
+    "kind": "reject"
+  }
+}

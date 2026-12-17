@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "streamId": "stream1",
+  "sequence": 5,
+  "occurredAt": "2026-12-17T05:00:00Z",
+  "type": "probe.completed",
+  "data": {
+    "subjectKind": "chain",
+    "subjectId": "chain1",
+    "kind": "exit-ip",
+    "observedAt": "2026-12-17T05:00:00Z",
+    "status": "unknown",
+    "latencyMs": null,
+    "exitIp": null,
+    "countryCode": null,
+    "region": null,
+    "provider": "example.invalid",
+    "error": null
+  }
+}

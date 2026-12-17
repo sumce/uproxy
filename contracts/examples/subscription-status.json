@@ -1,0 +1,12 @@
+{
+  "items": [
+    {
+      "id": "sub1",
+      "status": "never",
+      "lastSuccessAt": null,
+      "lastAttemptAt": null,
+      "operationId": null,
+      "error": null
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "id": "op1",
+  "kind": "apply",
+  "status": "queued",
+  "stage": "waiting",
+  "createdAt": "2026-12-17T05:00:00Z",
+  "updatedAt": "2026-12-17T05:00:00Z",
+  "revision": 1,
+  "error": null
+}

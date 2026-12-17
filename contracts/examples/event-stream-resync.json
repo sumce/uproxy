@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "streamId": "stream1",
+  "sequence": 6,
+  "occurredAt": "2026-12-17T05:00:00Z",
+  "type": "stream.resync",
+  "data": {
+    "reason": "cursor_expired"
+  }
+}
