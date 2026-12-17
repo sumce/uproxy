@@ -60,6 +60,9 @@ class VM:
             self.send("root")
         elif b"press Enter" in m.group():
             self.send("")
+        if b"root@" not in m.group():
+            self.wait_for(rb'root@[^\r\n]+[#] ',60)
+        # OpenWrt askfirst login can discard input sent before the actual shell prompt.
         self.send("echo UPROXY_B1_SHELL_READY")
         self.wait_for(rb'^UPROXY_B1_SHELL_READY\r*$',30)
 

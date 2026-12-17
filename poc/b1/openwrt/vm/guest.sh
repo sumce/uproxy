@@ -36,7 +36,11 @@ absent_table() {
 network_test() {
   command -v nft
   command -v fw4
-  # Ensure real stock firewall has started. Only manage our two clearly named tables.
+  # Console login can arrive before netifd/firewall initialization.
+  # Do not race stock boot or manually manufacture a passing framework state.
+  for i in $(seq 1 45); do if nft list table inet fw4 >/dev/null 2>&1; then break; fi; sleep 1; done
+  nft list table inet fw4 >/dev/null
+  # Only manage our two clearly named tables.
   fw4 reload
   nft list table inet fw4 >/dev/null
   absent_table uproxy_b1_lab
