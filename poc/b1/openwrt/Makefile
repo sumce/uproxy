@@ -18,7 +18,7 @@ endef
 
 define Package/uproxy-b1-probe/install
 	$(INSTALL_DIR) $(1)/usr/share/uproxy-b1-probe
-	echo 'UProxy B1 package-format marker only' > $(1)/usr/share/uproxy-b1-probe/marker.txt
+	echo 'UProxy B1 package-format marker only v$(PKG_VERSION)' > $(1)/usr/share/uproxy-b1-probe/marker.txt
 endef
 
 $(eval $(call BuildPackage,uproxy-b1-probe))

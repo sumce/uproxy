@@ -10,7 +10,7 @@ permissions:
   contents: read
 jobs:
   core:
-    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(frontend):')
+    if: github.event_name == 'workflow_dispatch' || (!startsWith(github.event.head_commit.message, 'research(frontend):') && !startsWith(github.event.head_commit.message, 'research(vm):'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -37,7 +37,7 @@ jobs:
             core-reject-first.json
           if-no-files-found: warn
   go-storage:
-    if: github.event_name == 'workflow_dispatch' || (!startsWith(github.event.head_commit.message, 'research(core):') && !startsWith(github.event.head_commit.message, 'research(frontend):'))
+    if: github.event_name == 'workflow_dispatch' || ((!startsWith(github.event.head_commit.message, 'research(core):') && !startsWith(github.event.head_commit.message, 'research(frontend):')) && !startsWith(github.event.head_commit.message, 'research(vm):'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -58,7 +58,7 @@ jobs:
           /usr/bin/time -v "$RUNNER_TEMP/smoke-amd64"
       - run: python3 poc/b1/storage_probe.py
   react:
-    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')
+    if: github.event_name == 'workflow_dispatch' || (!startsWith(github.event.head_commit.message, 'research(core):') && !startsWith(github.event.head_commit.message, 'research(vm):'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -85,7 +85,7 @@ jobs:
           path: poc/b1/react-smoke/package-lock.json
           if-no-files-found: warn
   sdk:
-    if: github.event_name == 'workflow_dispatch' || (!startsWith(github.event.head_commit.message, 'research(core):') && !startsWith(github.event.head_commit.message, 'research(frontend):'))
+    if: github.event_name == 'workflow_dispatch' || ((!startsWith(github.event.head_commit.message, 'research(core):') && !startsWith(github.event.head_commit.message, 'research(frontend):')) && !startsWith(github.event.head_commit.message, 'research(vm):'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

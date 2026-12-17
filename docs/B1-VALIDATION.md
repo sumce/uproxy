@@ -116,3 +116,15 @@ B1 保持进行中。B0 契约未修改；当前 Draft PR 不进入主分支、�
 - 实际 `tsc --noEmit`、`vite build`、静态产物本地相对路径检查均通过；编译产物 HTML 328 bytes、JS 219,234 bytes（gzip JS 68.58 kB）。仅单个 smoke 组件，不作为产品性能或路由器内存预算。
 - 从 CI artifact 17085521685 取回 package-lock.json，ZIP SHA256 `7fc6c431fe664b67ee14fafba1cf16ab922dcb9b01b458e0948f27c288d4ee8e` 核对一致；锁文件 50 个依赖条目（MIT 34、Apache-2.0 2、MPL-2.0 12、ISC 1、BSD-3-Clause 1）均声明 metadata license，未发现 Vue 依赖。不是完整 SBOM 或再分发授权审查。
 - 当前分支删除 Vue 实验及其 lockfile，Go、Mihomo、OpenWrt 的已验证结果不受影响；React Flow 为 NEXT 候选而非当前依赖。正式业务 UI 尚未开始，目标浏览器运行、真实设备资源以及剩余 B1 门禁仍须验证。
+
+## OpenWrt 虚拟设备实验（准备执行）
+
+无需实体路由器：新增独立 GitHub Actions 矩阵 `B1 OpenWrt virtual device`，以 QEMU TCG 启动经 SHA256 校验的 x86/64 官方 OpenWrt 25.12.6 和 24.10.8（旧版兼容性实验，不建议新部署）。使用一次性 ext4 系统盘、只读实验盘、隔离的两块用户态网卡，不桥接宿主、不映射端口、不接管真实网络。
+
+计划验收：
+- SDK 生成真实 marker APK/IPK 0.0.1、0.0.2，验证安装、升级、保留独立用户数据、重启后持久化和卸载。
+- 实际 fw4/nftables：无效批处理原子性、IPv4/IPv6 回环匹配、fw4 reload、删除自有表不影响其他表。
+- Go 静态程序和进程中断测试在 OpenWrt 虚拟 ext4 执行；Mihomo 固定版本配置预检、真实进程启动和有认证的本地 API 检查，并记录内存。
+- 上传串口日志，按版本记录失败或通过；无 CI 结果之前不计入已通过门禁。
+
+实验包并非产品软件包；测试包信任豁免仅在一次性 VM 生效，生产签名仍须验证。此实验不替代透明代理转发、DNS 泄漏、实际 WAN、无线驱动、ARM/MIPS 性能、低内存及物理闪存断电测试。
