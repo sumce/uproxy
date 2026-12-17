@@ -40,3 +40,16 @@ Mihomo v1.19.35 的 [固定 tag LICENSE](https://github.com/MetaCubeX/mihomo/blo
 ## 安全的实验环境需求
 
 下一阶段需要隔离 OpenWrt 25.12.x VM（x86/64）或专用测试路由器，至少双网口/独立管理恢复渠道，不使用主办公/家庭生产路由器。优先 VM snapshot 可恢复，明确测试网络无关键业务。依次测试防火墙规则所有权、DHCP/DNS/IPv6、管理旁路、代理进程异常、重启/断电、IPK/APK 安装升级卸载、CPU/RSS、流量压测。ARM64/MIPSel 另列。门禁需保留系统版本、命令、结果、资源与恢复证据，不接受仅凭文档确认。
+
+## 第一轮 CI 实测（2026-12-17）
+
+证据：[运行 #1](https://github.com/sumce/uproxy/actions/runs/49984392840)，测试 commit `248426cfc92b178e49bdb00e342a56af6c71fe79`。以下只评价此次实验，不代表设备支持。
+
+- Go/存储作业成功：Go 1.27.5，amd64 实际运行，arm64、mipsle 仅静态交叉编译。产物大小分别 2,646,176 / 2,556,064 / 2,949,311 字节。子进程在 rename 前/后退出时的快照一致性用例均通过。512 节点 x40 写，49 ms、72,217 字节快照、峰值 RSS 8,008 KiB（smoke 程序，非产品预算）。不代表突然断电可恢复。
+- Vue 作业成功：Node 24.24.0、npm 11.21.3、Vue 3.5.47、Vite 8.4.2、plugin-vue 6.1.1、TypeScript 6.0.3、vue-tsc 3.4.1。实际 SFC 类型检查与构建通过；64,259 字节输出（仅 smoke，无产品功能）。取回原 CI 的 lockfile artifact，核对 ZIP SHA256 `792c1aa1b5246e683f2b107ec9cefe6c60024b75f38e16c68a767dc16626db09`，保存 lockfile，下一轮采用 npm ci。依赖完整许可证与安全审查未关闭。
+- Mihomo：首次下载被 GitHub API HTTP 403 rate limit 拦截，二进制缺失；四种模式均未实际运行，不能视为核心失败或通过。修复为仅在 GitHub API metadata 请求使用 CI 的只读 token、资产下载不带 token，开启 pipefail；重试。
+- SDK：第一轮未结束时不提前报告结果。安装、网络接管、吞吐量、UDP 仍未验证。
+
+本地 Python 观测记录见 [local-storage-result.json](../poc/b1/local-storage-result.json)；仅普通宿主 FS，原子 JSON 40 写中位数 0.444 ms、72,731 bytes；SQLite WAL+FULL 40 写中位数 0.316 ms、147,456 bytes（checkpoint 后）。样本不足以决定路由器闪存性能。
+
+锁文件中 77 个依赖条目均声明 license（MIT 60、MPL-2.0 12、Apache-2.0 2、BSD-2-Clause/BSD-3-Clause/ISC 各 1）；这是 npm metadata 盘点，不是最终 NOTICE、再分发许可或漏洞审查。

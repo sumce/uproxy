@@ -1,11 +1,18 @@
 #!/usr/bin/env python3
 """Download versioned official release asset and require GitHub release digest."""
-import gzip,hashlib,json,pathlib,re,shutil,sys,urllib.request
+import gzip,hashlib,json,os,pathlib,re,shutil,sys,urllib.request
 VERSION="v1.19.35"
 base="https://api.github.com/repos/MetaCubeX/mihomo/releases/tags/"+VERSION
-def read(url):
-    return urllib.request.urlopen(urllib.request.Request(url,headers={"User-Agent":"UProxy-B1-validation","Accept":"application/vnd.github+json"}),timeout=60)
-with read(base) as response: release=json.load(response)
+def read(url,metadata=False):
+    headers={"User-Agent":"UProxy-B1-validation"}
+    if metadata:
+        headers["Accept"]="application/vnd.github+json"
+        token=os.environ.get("GH_TOKEN")
+        if token:
+            headers["Authorization"]="Bearer "+token
+    # No credentials sent to binary CDN / release asset redirect.
+    return urllib.request.urlopen(urllib.request.Request(url,headers=headers),timeout=60)
+with read(base,metadata=True) as response: release=json.load(response)
 assert release["tag_name"]==VERSION and not release["draft"] and not release["prerelease"]
 assets={a["name"]:a for a in release["assets"]}
 # Prefer baseline x86-64 target; allow only exact filenames from this version.
