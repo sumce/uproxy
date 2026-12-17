@@ -23,3 +23,6 @@
 编译图由节点/组/链/规则目标组成，必须引用存在，检测所有环路、空组、重复优先级与 unsupported 组合。单纯延迟不等于吞吐；出口探测应通过实际链路而非本机直接发请求。全部入口失效时拒绝该链（或仅按用户明确选择的独立默认策略，不静默降级）。固定出口 IP 可能受服务端影响，显示观测事实而非保证静态 IP。
 
 参考：https://wiki.metacubex.one/en/config/proxies/dialer-proxy/ 及 https://wiki.metacubex.one/en/config/proxy-groups/load-balance/ 。版本兼容性见 ADR-002。
+
+## B1 实验更新（尚非发布配置）
+真实回环 TCP 实验确认 v1.19.35 原生四模式有固定出口、多连接分流能力，但 `empty-fallback: REJECT` 不等于非空组全部成员不健康时一定拒绝。首位加入 REJECT 的候选（仅编译器内部成员，不改变公开链式 ID）已通过同版本健康/故障/恢复实测。实际部署仍需核验 UDP、启动健康未知、竞态、端到端探针和路由器接管；详情见 [B1 验证记录](B1-VALIDATION.md)，ADR-002 仍为提案。

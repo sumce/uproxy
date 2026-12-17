@@ -1,0 +1,42 @@
+name: B1 OpenWrt virtual device
+on:
+  push:
+    branches: [research/b1-validation]
+    paths:
+      - 'poc/b1/openwrt/vm/**'
+      - '.github/workflows/b1-openwrt-vm.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  virtual-device:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        release: ['25.12.6','24.10.8']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Install isolated VM and SDK host tooling
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools rsync swig unzip zlib1g-dev file wget zstd xsltproc qemu-system-x86 e2fsprogs
+      - name: Verify stock firmware and create ephemeral disks
+        run: bash poc/b1/openwrt/vm/prepare.sh "${{ matrix.release }}" "$RUNNER_TEMP/uproxy-openwrt"
+      - name: Execute real guest boot and lifecycle checks
+        run: |
+          python3 poc/b1/openwrt/vm/run-vm.py --release "${{ matrix.release }}" \
+            --root "$RUNNER_TEMP/uproxy-openwrt/root.img" \
+            --lab "$RUNNER_TEMP/uproxy-openwrt/lab.img" \
+            --report "$RUNNER_TEMP/uproxy-openwrt-report"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: b1-openwrt-${{ matrix.release }}-serial
+          path: "${{ runner.temp }}/uproxy-openwrt-report/*.log"
+          if-no-files-found: warn

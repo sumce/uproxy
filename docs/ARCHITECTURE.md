@@ -36,4 +36,4 @@ flowchart TB
 草稿使用单调递增 revision；编辑请求携带预期 revision (If-Match)。条件失败返回 412，无隐式合并。预检针对不可变草稿快照，返回可部署方案、错误与警告；显式应用前必须仍是同一草稿 revision。应用保存恢复日志，确认管理面可访问、核心健康以及网络状态后才提交 activeRevision。失败恢复旧核心配置和自有网络规则，并返回操作状态；如果恢复失败进入 recovery_required，禁止新应用并告警。重启后读取持久恢复日志，先自检再恢复，不擅自重放请求。
 
 ## 目录约定（后续实现）
-`backend/`（Go 应用、领域、适配器、存储）、`frontend/`（Vue 3/TS）、`packaging/openwrt/`（procd、服务与包）、`tests/`（集成与平台测试）。当前仅 docs、contracts、scripts、CI，不建立空业务骨架。部署进程权限拆分、实际通信方案由 ADR-004 验证。
+`backend/`（Go 应用、领域、适配器、存储）、`frontend/`（React/TypeScript/Vite 静态 SPA）、`packaging/openwrt/`（procd、服务与包）、`tests/`（集成与平台测试）。当前 docs、contracts、scripts、CI 与独立 poc/b1 实验，不建立空业务骨架。部署进程权限拆分、实际通信方案由 ADR-004 验证。
