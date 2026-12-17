@@ -98,7 +98,7 @@ Mihomo v1.19.35 的 [固定 tag LICENSE](https://github.com/MetaCubeX/mihomo/blo
 
 | 项目 | 结果 |
 | --- | --- |
-| 编译工具链 | 版本候选获实际证据：Go 三架构静态编译、amd64 运行；React 编译和锁文件验证待新 CI，历史 Vue 结果已废止为门禁依据 |
+| 编译工具链 | 版本候选获实际证据：Go 三架构静态编译、amd64 运行；React JSX 类型检查、Vite 静态构建、相对资源路径和首次 npm ci 通过；历史 Vue 结果已废止为门禁依据 |
 | 核心链路 | v1.19.35 固定出口四模式 TCP 通过；原生安全缺口复现，REJECT 首位候选通过；UDP/WAN/探针竞态未验证 |
 | 存储 | 宿主文件、SQLite 对照，Go 原子替换中断一致性通过；真实 OpenWrt flash/断电和生产数据量未验证 |
 | 双包格式 | x86/64 官方 SDK marker APK/IPK 构建通过；实际安装运行和升级/卸载未测 |
@@ -106,3 +106,13 @@ Mihomo v1.19.35 的 [固定 tag LICENSE](https://github.com/MetaCubeX/mihomo/blo
 | 许可与安全 | 固定核心 GPL v3 文本、实验 npm metadata 清点；完整第三方再分发审核和 SBOM 未关闭 |
 
 B1 保持进行中。B0 契约未修改；当前 Draft PR 不进入主分支、不开启 P1。建议先隔离 OpenWrt VM 实验，无需占用或更改真实用户网络；再依据测试确认 ADR-002~005。
+
+ 
+## React 前端编译实测（用户明确选定）
+
+[React CI #5](https://github.com/sumce/uproxy/actions/runs/49987190773/job/154081947975)，commit `e29b7548822775a961167aaa32c2a4db06b96056`：
+
+- Node 24.24.0 LTS / npm 11.21.3；React、React DOM 19.3.1；TypeScript 6.0.3；Vite 8.4.2、plugin-react 6.3.1；@types/react 19.3.4、@types/react-dom 19.3.0。
+- 实际 `tsc --noEmit`、`vite build`、静态产物本地相对路径检查均通过；编译产物 HTML 328 bytes、JS 219,234 bytes（gzip JS 68.58 kB）。仅单个 smoke 组件，不作为产品性能或路由器内存预算。
+- 从 CI artifact 17085521685 取回 package-lock.json，ZIP SHA256 `7fc6c431fe664b67ee14fafba1cf16ab922dcb9b01b458e0948f27c288d4ee8e` 核对一致；锁文件 50 个依赖条目（MIT 34、Apache-2.0 2、MPL-2.0 12、ISC 1、BSD-3-Clause 1）均声明 metadata license，未发现 Vue 依赖。不是完整 SBOM 或再分发授权审查。
+- 当前分支删除 Vue 实验及其 lockfile，Go、Mihomo、OpenWrt 的已验证结果不受影响；React Flow 为 NEXT 候选而非当前依赖。正式业务 UI 尚未开始，目标浏览器运行、真实设备资源以及剩余 B1 门禁仍须验证。
