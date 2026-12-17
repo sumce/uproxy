@@ -113,7 +113,7 @@ def poll(test, seconds=12):
         time.sleep(.2)
     return False
 
-def run_case(binary, mode):
+def run_case(binary, mode, reject_sentinel=False):
     with contextlib.ExitStack() as stack:
         origin=stack.enter_context(run_server(http.server.ThreadingHTTPServer((HOST,0),Origin)))
         target=endpoint(origin)
@@ -127,7 +127,8 @@ def run_case(binary, mode):
         mixed,controller=free_port(),free_port()
         while mixed==controller: controller=free_port()
         token=secrets.token_hex(24)
-        group={"name":"entries","type":mode,"proxies":["A","B"],"empty-fallback":"REJECT",
+        members=["REJECT","A","B"] if reject_sentinel and mode!="select" else ["A","B"]
+        group={"name":"entries","type":mode,"proxies":members,"empty-fallback":"REJECT",
                "url":health_url,"interval":2,"lazy":False,
                "timeout":1500,"max-failed-times":1,"expected-status":"204"}
         if mode=="url-test": group["tolerance"]=0
@@ -146,7 +147,7 @@ def run_case(binary, mode):
             with open(d/"core.log","w+",encoding="utf8") as log:
                 process=subprocess.Popen([binary,"-d",str(d),"-f",str(cfg)],stdout=log,stderr=subprocess.STDOUT)
                 try:
-                    if not poll(lambda: api(controller,token,"/proxies/entries").get("all")==["A","B"],15): raise RuntimeError("controller group not ready")
+                    if not poll(lambda: api(controller,token,"/proxies/entries").get("all")==members,15): raise RuntimeError("controller group not ready")
                     def health():
                         qs=urllib.parse.urlencode({"url":health_url,"timeout":"1500","expected":"204"})
                         return api(controller,token,"/group/entries/delay?"+qs)
@@ -156,9 +157,9 @@ def run_case(binary, mode):
                         # Delay API may report latency even if HTTP status does not match.
                         try: health()
                         except urllib.error.HTTPError: pass
-                        if not poll(lambda: state("A") is a_state and state("B") is b_state,10):
+                        if not poll(lambda: state("A") is a_state and state("B") is b_state and (not reject_sentinel or mode=="select" or state("REJECT") is False),10):
                             raise RuntimeError("Unexpected health state A=%s, B=%s"%(state("A"),state("B")))
-                        return {"A":state("A"),"B":state("B")}
+                        return {"A":state("A"),"B":state("B"),**({"REJECT":state("REJECT")} if reject_sentinel and mode!="select" else {})}
                     def counts(): return [a.count(e),b.count(e),exitp.count(target)]
                     def trial(n=1):
                         before=counts()
@@ -190,6 +191,10 @@ def run_case(binary, mode):
                         results["all_unhealthy_state"]=wait_states(False,False)
                         gate=trial(3); results["all_unhealthy_paths_reachable"]=gate
                         results["strict_health_gate_passed"]=gate["success"]==0 and gate["exit"]==0
+                        b.denied.discard(health_target)
+                        results["B_recovered_state"]=wait_states(False,True)
+                        recovered=trial(3); results["B_recovered"]=recovered
+                        passed=passed and good(recovered) and recovered["entryB"]==recovered["success"]
                     # All disabled, yet E and origin are reachable from the host.
                     # Any successful request or extra exit connection constitutes silent fallback.
                     a.enabled=b.enabled=False
@@ -218,7 +223,7 @@ def fixture_test():
     print("PASS: loopback CONNECT fixture; no Mihomo runtime tested")
 
 def main():
-    p=argparse.ArgumentParser(); p.add_argument("--binary"); p.add_argument("--fixture-only",action="store_true"); p.add_argument("--output",default="core-result.json")
+    p=argparse.ArgumentParser(); p.add_argument("--binary"); p.add_argument("--fixture-only",action="store_true"); p.add_argument("--output",default="core-result.json"); variants=p.add_mutually_exclusive_group(); variants.add_argument("--expect-native-gap",action="store_true"); variants.add_argument("--reject-sentinel",action="store_true")
     args=p.parse_args()
     if args.fixture_only: fixture_test(); return
     if not args.binary: p.error("--binary required")
@@ -226,10 +231,15 @@ def main():
     if "1.19.35" not in version: raise RuntimeError("Unexpected core version")
     cases=[]
     for mode in ("select","url-test","fallback","load-balance"):
-        try: case=run_case(binary,mode)
+        try: case=run_case(binary,mode,args.reject_sentinel)
         except Exception as exc: case={"mode":mode,"passed":False,"error":type(exc).__name__+": "+str(exc)[:300]}
         cases.append(case); print(json.dumps(case,ensure_ascii=False),flush=True)
-    result={"core_version":version,"binary_sha256":hashlib.file_digest(open(binary,"rb"),"sha256").hexdigest(),"environment":"linux loopback TCP only","cases":cases}
+    result={"core_version":version,"binary_sha256":hashlib.file_digest(open(binary,"rb"),"sha256").hexdigest(),"environment":"linux loopback TCP only","variant":"reject-first" if args.reject_sentinel else "native","cases":cases}
     Path(args.output).write_text(json.dumps(result,indent=2)+"\n")
-    raise SystemExit(0 if all(c["passed"] for c in cases) else 1)
+    if args.expect_native_gap:
+        # Native negative control: the known safety gap must be reproduced, not concealed.
+        valid=all(c.get("transport_passed") and (c["passed"] if c["mode"]=="select" else not c["measurements"].get("strict_health_gate_passed",True)) for c in cases)
+    else:
+        valid=all(c["passed"] for c in cases)
+    raise SystemExit(0 if valid else 1)
 if __name__=="__main__": main()

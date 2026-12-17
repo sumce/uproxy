@@ -22,7 +22,10 @@ jobs:
         run: |
           set -euo pipefail
           python poc/b1/core/download.py "$RUNNER_TEMP/mihomo" | tee core-release.json
-      - run: python poc/b1/core/probe.py --binary "$RUNNER_TEMP/mihomo" --output core-result.json
+      - name: Reproduce native health-gate negative control
+        run: python poc/b1/core/probe.py --binary "$RUNNER_TEMP/mihomo" --expect-native-gap --output core-result.json
+      - name: Validate reject-first sentinel candidate
+        run: python poc/b1/core/probe.py --binary "$RUNNER_TEMP/mihomo" --reject-sentinel --output core-reject-first.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -30,6 +33,7 @@ jobs:
           path: |
             core-release.json
             core-result.json
+            core-reject-first.json
           if-no-files-found: warn
   go-storage:
     if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')

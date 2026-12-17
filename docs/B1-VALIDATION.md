@@ -67,3 +67,16 @@ Mihomo v1.19.35 的 [固定 tag LICENSE](https://github.com/MetaCubeX/mihomo/blo
 **不能据此认定核心不支持分流。** 回查 v1.19.35 [adapter/adapter.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.35/adapter/adapter.go#L166-L276) 发现 URLTest 实际发送 HEAD，且返回的延迟可能不同于按 HTTP expected-status 得出的 per-URL Alive；初版 origin 只实现 GET（HEAD 返回 501），因此该轮的健康判定存在夹具缺陷。下一轮修正 HEAD 204、等候实际 group readiness，并检查每个节点的 exact health URL `extra.alive`，健康与实际请求使用不同监听端口。固定 SHA256 后不需重复 API lookup。第二轮锁文件 npm ci 成功（Vue job 通过）。
 
 另外，固定 tag 的 [loadbalance.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.35/adapter/outboundgroup/loadbalance.go#L167-L193) 和 [fallback.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.35/adapter/outboundgroup/fallback.go#L105-L124) 在没有健康成员时仍可能选第一个代理；`empty-fallback` 处理空列表，不保证非空列表但全不健康即 REJECT。新增独立实验：阻断测试地址但保持出口路径可连接，验证实际是否拒绝。若不能满足 UProxy 安全语义，必须在管理/数据面增加不泄漏的明确健康 gate 或更改映射方式，未通过之前不得发布。
+
+## 第三轮真实核心证据（修正 HEAD 后）
+
+[运行 #3/core](https://github.com/sumce/uproxy/actions/runs/49985212260/job/154075544420)，commit `5885d13e4b547c59fe1d092b73f4392977ca403a`，官方 Mihomo v1.19.35（SHA 已核对）。Linux 回环 HTTP CONNECT，独立固定出口代理，记录入口→出口及出口→目标连接数；所有健康状态均通过 exact URL 的 alive 验证。
+
+| 模式 | 健康分流 | A 失效后 | 物理全失效 | 健康全失效、实际路径仍通 |
+| --- | --- | --- | --- | --- |
+| manual | A 1/1、手动切 B 1/1；E 共 2 | 手动切换已验证 | 0/3 | 不自动切换 |
+| auto | A 2/2、E 2/2 | B 2/2 | 0/3 | 3/3 经 A 和 E（严格策略不通过） |
+| failover | A 2/2、E 2/2 | B 2/2 | 0/3 | 3/3 经 A 和 E（严格策略不通过） |
+| parallel | A 6、B 6，共 12/12 经 E | B 4/4 | 0/3 | 3/3 经 A 和 E（严格策略不通过） |
+
+结论：四模式的基础 TCP 路径成立，分流确实不是单连接合速；固定出口通过观测确认。CI 红色是严格安全负例，不再是下载或 HEAD 缺陷。**仍不能直接冻结原生配置映射**，因为非空组全不健康仍尝试第一个成员。候选修正：给非手动入口组首位加入内建 REJECT 哨兵；依据固定版本源码，正常轮询跳过不健康成员、全部不健康回退首项。必须实测 REJECT 的健康状态、正常分流、A 故障、全部不健康、B 恢复和物理全断。仅在该版本、协议组合及测试条件成立时使用；跨核心升级、启动未完成探测、探测过期、UDP、端到端出口探针与故障竞态仍须独立验证。必要时加默认关闭的外层 gate/恢复逻辑或受控调度服务。
