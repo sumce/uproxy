@@ -20,6 +20,11 @@ def read_headers(sock):
     return data
 
 class Origin(http.server.BaseHTTPRequestHandler):
+    def do_HEAD(self):
+        if self.path=="/health":
+            self.send_response(204); self.end_headers()
+        else:
+            self.send_error(404)
     def do_GET(self):
         if self.path=="/health":
             self.send_response(204); self.end_headers(); return
@@ -36,7 +41,7 @@ class Tunnel(socketserver.BaseRequestHandler):
             headers=read_headers(self.request)
             first=headers.split(b"\r\n",1)[0].decode("ascii")
             method, address, _=first.split()
-            if method!="CONNECT" or address not in self.server.allowed or not self.server.enabled:
+            if method!="CONNECT" or address not in self.server.allowed or address in self.server.denied or not self.server.enabled:
                 self.request.sendall(b"HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n"); return
             host,port=address.rsplit(":",1)
             # We intentionally permit only exact loopback fixture endpoints.
@@ -60,7 +65,7 @@ class Server(socketserver.ThreadingTCPServer):
     daemon_threads=True
     def __init__(self, allowed, delay=0):
         super().__init__((HOST,0),Tunnel)
-        self.allowed=set(allowed); self.delay=delay; self.enabled=True
+        self.allowed=set(allowed); self.denied=set(); self.delay=delay; self.enabled=True
         self.counts={}; self.lock=threading.Lock()
     def count(self,address):
         with self.lock: return self.counts.get(address,0)
@@ -112,16 +117,19 @@ def run_case(binary, mode):
     with contextlib.ExitStack() as stack:
         origin=stack.enter_context(run_server(http.server.ThreadingHTTPServer((HOST,0),Origin)))
         target=endpoint(origin)
+        health_server=stack.enter_context(run_server(http.server.ThreadingHTTPServer((HOST,0),Origin)))
+        health_target=endpoint(health_server)
+        health_url="http://"+health_target+"/health"
         exitp=stack.enter_context(run_server(Server([target])))
         e=endpoint(exitp)
-        a=stack.enter_context(run_server(Server([e,target],.01)))
-        b=stack.enter_context(run_server(Server([e,target],.15)))
+        a=stack.enter_context(run_server(Server([e,health_target],.01)))
+        b=stack.enter_context(run_server(Server([e,health_target],.15)))
         mixed,controller=free_port(),free_port()
         while mixed==controller: controller=free_port()
         token=secrets.token_hex(24)
         group={"name":"entries","type":mode,"proxies":["A","B"],"empty-fallback":"REJECT",
-               "url":"http://"+target+"/health","interval":2,"lazy":False,
-               "timeout":1500,"max-failed-times":1,"expected-status":204}
+               "url":health_url,"interval":2,"lazy":False,
+               "timeout":1500,"max-failed-times":1,"expected-status":"204"}
         if mode=="url-test": group["tolerance"]=0
         if mode=="load-balance": group["strategy"]="round-robin"
         if mode=="select": group["default-selected"]="A"
@@ -138,10 +146,19 @@ def run_case(binary, mode):
             with open(d/"core.log","w+",encoding="utf8") as log:
                 process=subprocess.Popen([binary,"-d",str(d),"-f",str(cfg)],stdout=log,stderr=subprocess.STDOUT)
                 try:
-                    if not poll(lambda: api(controller,token,"/version"),15): raise RuntimeError("controller not ready")
+                    if not poll(lambda: api(controller,token,"/proxies/entries").get("all")==["A","B"],15): raise RuntimeError("controller group not ready")
                     def health():
-                        qs=urllib.parse.urlencode({"url":"http://"+target+"/health","timeout":"1500","expected":"204"})
+                        qs=urllib.parse.urlencode({"url":health_url,"timeout":"1500","expected":"204"})
                         return api(controller,token,"/group/entries/delay?"+qs)
+                    def state(n):
+                        return api(controller,token,"/proxies/"+n).get("extra",{}).get(health_url,{}).get("alive")
+                    def wait_states(a_state,b_state):
+                        # Delay API may report latency even if HTTP status does not match.
+                        try: health()
+                        except urllib.error.HTTPError: pass
+                        if not poll(lambda: state("A") is a_state and state("B") is b_state,10):
+                            raise RuntimeError("Unexpected health state A=%s, B=%s"%(state("A"),state("B")))
+                        return {"A":state("A"),"B":state("B")}
                     def counts(): return [a.count(e),b.count(e),exitp.count(target)]
                     def trial(n=1):
                         before=counts()
@@ -159,25 +176,28 @@ def run_case(binary, mode):
                         passed=good(x) and x["entryA"]==1 and good(y) and y["entryB"]==1
                     else:
                         results["health"]=health()
-                        time.sleep(.75)
+                        results["verified_alive"]=wait_states(True,True)
                         x=trial(12 if mode=="load-balance" else 2); results["healthy"]=x
                         passed=good(x) and ((x["entryA"]>0 and x["entryB"]>0) if mode=="load-balance" else x["entryA"]==x["success"])
                         a.enabled=False
-                        try: results["after_A_down_health"]=health()
-                        except urllib.error.HTTPError: results["after_A_down_health"]="api_rejected"
-                        time.sleep(1)
+                        results["after_A_down_health"]=wait_states(False,True)
                         y=trial(4 if mode=="load-balance" else 2); results["A_down"]=y
                         passed=passed and good(y) and y["entryB"]==y["success"]
+                        # Both entries physically reachable, but their test URL is rejected.
+                        # Native group empty-fallback may not cover this case.
+                        a.enabled=b.enabled=True
+                        a.denied.add(health_target); b.denied.add(health_target)
+                        results["all_unhealthy_state"]=wait_states(False,False)
+                        gate=trial(3); results["all_unhealthy_paths_reachable"]=gate
+                        results["strict_health_gate_passed"]=gate["success"]==0 and gate["exit"]==0
                     # All disabled, yet E and origin are reachable from the host.
                     # Any successful request or extra exit connection constitutes silent fallback.
                     a.enabled=b.enabled=False
                     if mode!="select":
-                        try: results["all_down_health"]=health()
-                        except urllib.error.HTTPError: results["all_down_health"]="api_rejected"
-                        time.sleep(1)
+                        results["all_down_health"]=wait_states(False,False)
                     z=trial(3); results["all_down"]=z
                     passed=passed and z["success"]==0 and z["exit"]==0
-                    return {"mode":mode,"passed":passed,"measurements":results}
+                    return {"mode":mode,"transport_passed":passed,"passed":passed and results.get("strict_health_gate_passed",True),"measurements":results}
                 finally:
                     process.terminate()
                     try: process.wait(timeout=4)
@@ -186,7 +206,11 @@ def run_case(binary, mode):
 def fixture_test():
     with contextlib.ExitStack() as stack:
         o=stack.enter_context(run_server(http.server.ThreadingHTTPServer((HOST,0),Origin)))
-        e=stack.enter_context(run_server(Server([endpoint(o)])))
+        hostport=endpoint(o)
+        opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with opener.open(urllib.request.Request("http://"+hostport+"/health",method="HEAD")) as res:
+            assert res.status==204
+        e=stack.enter_context(run_server(Server([hostport])))
         assert request(e.server_address[1],endpoint(o))
         assert e.count(endpoint(o))==1
         e.enabled=False

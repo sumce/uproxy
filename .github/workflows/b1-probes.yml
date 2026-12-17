@@ -19,8 +19,6 @@ jobs:
           python-version: '3.12'
       - run: python poc/b1/core/probe.py --fixture-only
       - name: Fetch pinned official core
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           python poc/b1/core/download.py "$RUNNER_TEMP/mihomo" | tee core-release.json
@@ -34,6 +32,7 @@ jobs:
             core-result.json
           if-no-files-found: warn
   go-storage:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -54,6 +53,7 @@ jobs:
           /usr/bin/time -v "$RUNNER_TEMP/smoke-amd64"
       - run: python3 poc/b1/storage_probe.py
   vue:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -78,6 +78,7 @@ jobs:
           path: poc/b1/vue-smoke/package-lock.json
           if-no-files-found: warn
   sdk:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

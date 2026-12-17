@@ -53,3 +53,17 @@ Mihomo v1.19.35 的 [固定 tag LICENSE](https://github.com/MetaCubeX/mihomo/blo
 本地 Python 观测记录见 [local-storage-result.json](../poc/b1/local-storage-result.json)；仅普通宿主 FS，原子 JSON 40 写中位数 0.444 ms、72,731 bytes；SQLite WAL+FULL 40 写中位数 0.316 ms、147,456 bytes（checkpoint 后）。样本不足以决定路由器闪存性能。
 
 锁文件中 77 个依赖条目均声明 license（MIT 60、MPL-2.0 12、Apache-2.0 2、BSD-2-Clause/BSD-3-Clause/ISC 各 1）；这是 npm metadata 盘点，不是最终 NOTICE、再分发许可或漏洞审查。
+
+## SDK 实际结果（第一轮运行）
+
+- 25.12.6 x86/64：官方 SDK SHA 校验通过，成功构建 `uproxy-b1-probe-0.0.1-r1.apk`，产物 SHA256 `2a0e68f0240f7da9700fbb326df5192bd5c23842dea33f5a9ae640597c646ce3`。
+- 24.10.8 x86/64：官方 SDK SHA 校验通过，成功构建 `uproxy-b1-probe_0.0.1-r1_x86_64.ipk`，产物 SHA256 `7cb97b43199457ce54e20387ed32f2871af96d5bf3e87cb335a57f7a5831bcfc`。
+- 证据：运行 #1 [SDK APK job](https://github.com/sumce/uproxy/actions/runs/49984392840/job/154072883300)，[SDK IPK job](https://github.com/sumce/uproxy/actions/runs/49984392840/job/154072883521)。均仅 marker 构建，非真实产品包安装与设备兼容。25.12 是当前安全维护主线。
+
+## 第二轮核心结果及测试修正
+
+[运行 #2](https://github.com/sumce/uproxy/actions/runs/49984696888/job/154073859617)：正版固定资产 `mihomo-linux-amd64-v1-v1.19.35.gz`，官方 API asset ID 869492416，SHA256 `9380a643f794c115f4ac25ee6a78267e88992290222dea2b3e3523ae5e622ccb`；下载并预检运行了核心。select/url-test 遇到控制器 404；fallback 健康时 2/2 经过 A 与 E，A 下线时 0/2；load-balance 12/12 经过 A 与 E，A 下线时 0/4。全入口物理不可用时无成功连接。
+
+**不能据此认定核心不支持分流。** 回查 v1.19.35 [adapter/adapter.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.35/adapter/adapter.go#L166-L276) 发现 URLTest 实际发送 HEAD，且返回的延迟可能不同于按 HTTP expected-status 得出的 per-URL Alive；初版 origin 只实现 GET（HEAD 返回 501），因此该轮的健康判定存在夹具缺陷。下一轮修正 HEAD 204、等候实际 group readiness，并检查每个节点的 exact health URL `extra.alive`，健康与实际请求使用不同监听端口。固定 SHA256 后不需重复 API lookup。第二轮锁文件 npm ci 成功（Vue job 通过）。
+
+另外，固定 tag 的 [loadbalance.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.35/adapter/outboundgroup/loadbalance.go#L167-L193) 和 [fallback.go](https://github.com/MetaCubeX/mihomo/blob/v1.19.35/adapter/outboundgroup/fallback.go#L105-L124) 在没有健康成员时仍可能选第一个代理；`empty-fallback` 处理空列表，不保证非空列表但全不健康即 REJECT。新增独立实验：阻断测试地址但保持出口路径可连接，验证实际是否拒绝。若不能满足 UProxy 安全语义，必须在管理/数据面增加不泄漏的明确健康 gate 或更改映射方式，未通过之前不得发布。
