@@ -2,7 +2,7 @@
 
 UProxy 是面向 OpenWrt 的独立、开源、可自定义代理管理与网络编排平台。它独立于 OpenClash，不依赖其 LuCI 页面、UCI 配置或生命周期。项目采用 MIT 许可证；第三方组件遵循各自的许可证。
 
-> 当前阶段：开发基线 v0.1（设计与契约），尚无可安装或运行的 UProxy 产品。文档中的功能、接口和构建目标不是已实现功能。
+> 当前阶段：B1 技术验证（设计与契约基线 v0.1），尚无可安装或运行的 UProxy 产品。文档中的功能、接口和构建目标不是已实现功能。
 
 ## 目标
 
@@ -28,10 +28,11 @@ UProxy 是面向 OpenWrt 的独立、开源、可自定义代理管理与网络�
 | [画布编排](docs/ORCHESTRATION.md) | 下一阶段及可复用契约 |
 | [架构决策](docs/adr/README.md) | 已选方向与待验证事项 |
 | [契约](contracts/README.md) | OpenAPI、事件、JSON Schema、示例 |
+| [B1 验证报告](docs/B1-VALIDATION.md) | 版本候选、实际实验和未验证门禁 |
 
 ## 开发
 
-此阶段只验证契约，尚无 Go/Vue 业务服务。
+本阶段验证 Go 控制面、React + TypeScript + Vite 静态 WebUI、Mihomo 适配与 OpenWrt 构建候选；尚无正式产品业务服务。
 
 ```sh
 python3 -m pip install -r scripts/requirements.txt

@@ -10,6 +10,7 @@ permissions:
   contents: read
 jobs:
   core:
+    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(frontend):')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -36,7 +37,7 @@ jobs:
             core-reject-first.json
           if-no-files-found: warn
   go-storage:
-    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')
+    if: github.event_name == 'workflow_dispatch' || (!startsWith(github.event.head_commit.message, 'research(core):') && !startsWith(github.event.head_commit.message, 'research(frontend):'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -56,7 +57,7 @@ jobs:
           done
           /usr/bin/time -v "$RUNNER_TEMP/smoke-amd64"
       - run: python3 poc/b1/storage_probe.py
-  vue:
+  react:
     if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -65,24 +66,26 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24.24.0'
-      - working-directory: poc/b1/vue-smoke
+      - working-directory: poc/b1/react-smoke
         run: |
           node --version
           npm --version
+          if [ ! -f package-lock.json ]; then npm install --package-lock-only --ignore-scripts --no-audit --no-fund; fi
           npm ci --ignore-scripts --no-audit --no-fund
           npm ls --depth=0
           npm run check
           npm run build
+          npm run verify
           du -sh dist
           find dist -type f -exec wc -c {} +
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: b1-vue-lockfile
-          path: poc/b1/vue-smoke/package-lock.json
+          name: b1-react-lockfile
+          path: poc/b1/react-smoke/package-lock.json
           if-no-files-found: warn
   sdk:
-    if: github.event_name == 'workflow_dispatch' || !startsWith(github.event.head_commit.message, 'research(core):')
+    if: github.event_name == 'workflow_dispatch' || (!startsWith(github.event.head_commit.message, 'research(core):') && !startsWith(github.event.head_commit.message, 'research(frontend):'))
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
