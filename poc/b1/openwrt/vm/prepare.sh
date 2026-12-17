@@ -12,7 +12,16 @@ mkdir -p "$work/lab"
 image="openwrt-${release}-x86-64-generic-ext4-combined.img.gz"
 curl -fL --retry 2 --max-time 180 "https://downloads.openwrt.org/releases/${release}/targets/x86/64/$image" -o "$work/$image"
 echo "$hash  $work/$image" | sha256sum -c -
-gzip -dc "$work/$image" > "$work/root.img"
+# Official combined images can carry metadata after the gzip stream.
+# SHA256 checked above; permit only gzip's exact trailing-data warning, never CRC/truncation errors.
+gzip_rc=0
+LC_ALL=C gzip -dc "$work/$image" > "$work/root.img" 2>"$work/gzip.log" || gzip_rc=$?
+if [[ "$gzip_rc" != 0 ]]; then
+  cat "$work/gzip.log"
+  [[ "$gzip_rc" == 2 ]] && grep -qxF "gzip: $work/$image: decompression OK, trailing garbage ignored" "$work/gzip.log"
+  [[ "$(grep -cve '^$' "$work/gzip.log")" == 1 ]]
+fi
+test -s "$work/root.img"
 rm "$work/$image"
 # Lab disk carries local marker packages, Go smoke, and pinned independently downloaded core.
 printf 'uproxy-b1-%s\n' "$release" > "$work/lab/UPROXY_DISPOSABLE_QEMU"
